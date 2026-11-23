@@ -446,7 +446,8 @@ def sim(a, b):
     return r
 
 
-VARIOS = {"varios artistas", "various artists", "various", "varios", "artistas variados"}
+VARIOS = {"varios artistas", "various artists", "various", "varios", "artistas variados", "varios interpretes",
+          "various interpretes", "artistes divers", "verschiedene interpreten", "artisti vari", "artistes varies"}
 
 
 def norm_artista(s):
@@ -745,6 +746,19 @@ def agrupar(faixas):
     return saida
 
 
+def ja_na_biblioteca(ids_catalogo):
+    """True se todas estas músicas do catálogo já estão na biblioteca. O álbum da biblioteca na nuvem às
+    vezes aponta para outra edição do catálogo, e o álbum com Atmos voltava a cada análise já trocado."""
+    if not ids_catalogo or not AM.user:
+        return False
+    for ch in em_lotes(ids_catalogo, 50):
+        r = AM.req("GET", f"/v1/catalog/{AM.sf}/songs", {"ids": ",".join(ch), "relate": "library"}, usuario=True)
+        dados = r.get("data", [])
+        if len(dados) < len(ch) or not all(x.get("relationships", {}).get("library", {}).get("data") for x in dados):
+            return False
+    return True
+
+
 def processar_grupo(g, atual):
     if not (g["artista"] or g["album"] or any(t["name"] for t in g["faixas"])):
         return None
@@ -777,6 +791,8 @@ def processar_grupo(g, atual):
                 return None
         elif norm(c["nome"]) == norm(g["album"]):
             return None  # provavelmente já é este álbum
+        if ja_na_biblioteca([c["faixas"][ci]["id"] for ci in a["pares"].values()]):
+            return None  # as músicas desta edição já estão na biblioteca: não há o que trocar
     faixas = []
     for li, ci in sorted(a["pares"].items()):
         l, n = g["faixas"][li], c["faixas"][ci]
